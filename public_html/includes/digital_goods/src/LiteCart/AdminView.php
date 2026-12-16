@@ -5,33 +5,69 @@ declare(strict_types=1);
 namespace LiteCartDigitalGoods\LiteCart;
 
 /**
- * Shared admin UI fragments for the Digital Goods app and the order-edit
- * vMod panel.
+ * Shared admin UI fragments and order-editor actions for Digital Goods.
  */
 final class AdminView
 {
-    public static function actionUrl(): string
-    {
-        return \document::link(\WS_DIR_ADMIN, ['app' => 'digital_goods', 'doc' => 'orders']);
-    }
-
     /**
-     * @param array<string, mixed> $source
+     * Handles the Redeem / Retry Now / Resend Email forms injected into the
+     * LiteCart order editor, then redirects back to the same order.
      */
-    public static function redirectTarget(array $source): string
+    public static function handleOrderAction(): void
     {
-        $fallback = self::actionUrl();
-        $url = trim((string) ($source['return_url'] ?? ''));
-
-        if ($url === '' || str_contains($url, "\n") || str_contains($url, "\r")) {
-            return $fallback;
+        $action = isset($_POST['dg_action']) ? (string) $_POST['dg_action'] : '';
+        if ($action === '') {
+            return;
         }
 
-        if (!str_starts_with($url, \WS_DIR_ADMIN) || str_starts_with($url, '//')) {
-            return $fallback;
+        $entitlementId = isset($_POST['dg_entitlement_id']) ? (int) $_POST['dg_entitlement_id'] : 0;
+        $orderId = isset($_POST['dg_order_id']) ? (int) $_POST['dg_order_id'] : 0;
+
+        try {
+            switch ($action) {
+                case 'redeem':
+                    (new FulfillmentService())->redeemManually($entitlementId);
+                    \notices::add('success', (string) \language::translate('success_digital_goods_redeemed', 'Item marked as redeemed. The customer can now access it.'));
+                    break;
+
+                case 'retry':
+                    $result = (new FulfillmentService())->retryWebhookNow($entitlementId);
+                    if ($result['success']) {
+                        \notices::add('success', (string) \language::translate('success_digital_goods_webhook_delivered', 'Webhook delivered successfully.'));
+                    } else {
+                        \notices::add('errors', $result['error']);
+                    }
+                    break;
+
+                case 'resend':
+                    $row = EntitlementRepository::find($entitlementId);
+                    if ($row === null) {
+                        throw new \RuntimeException((string) \language::translate('error_digital_goods_not_found', 'Digital goods item not found.'));
+                    }
+                    if ($orderId <= 0) {
+                        $orderId = (int) ($row['order_id'] ?? 0);
+                    }
+                    $sent = (new DeliveryService())->notifyOrder($orderId, null, true);
+                    if ($sent) {
+                        \notices::add('success', (string) \language::translate('success_digital_goods_email_resent', 'Delivery email resent.'));
+                    } else {
+                        \notices::add('warnings', (string) \language::translate('warning_digital_goods_email_not_sent', 'The delivery email could not be sent. Check the order email address and email settings.'));
+                    }
+                    break;
+
+                default:
+                    throw new \RuntimeException('Unknown action.');
+            }
+        } catch (\Throwable $e) {
+            \notices::add('errors', $e->getMessage());
         }
 
-        return $url;
+        $params = $orderId > 0
+            ? ['app' => 'orders', 'doc' => 'edit_order', 'order_id' => $orderId]
+            : ['app' => 'orders', 'doc' => 'orders'];
+
+        header('Location: ' . \document::link(\WS_DIR_ADMIN, $params));
+        exit;
     }
 
     public static function typeLabel(int $type): string
@@ -82,7 +118,7 @@ final class AdminView
      *
      * @param array<string, mixed> $row
      */
-    public static function rowActions(array $row, string $returnUrl): string
+    public static function rowActions(array $row, string $actionUrl, int $orderId): string
     {
         $id = (int) ($row['id'] ?? 0);
         $type = (int) ($row['type'] ?? 0);
@@ -91,7 +127,6 @@ final class AdminView
             return '';
         }
 
-        $actionUrl = self::actionUrl();
         $html = '';
 
         if ($type === ProductRepository::TYPE_MANUAL && $status === EntitlementRepository::STATUS_PENDING) {
@@ -99,10 +134,10 @@ final class AdminView
                 'dg_redeem_' . $id,
                 $actionUrl,
                 $id,
+                $orderId,
                 'redeem',
                 (string) \language::translate('digital_goods:button_redeem', 'Redeem'),
                 'btn btn-success btn-sm',
-                $returnUrl,
                 (string) \language::translate('digital_goods:confirm_redeem', 'Mark this item as manually redeemed and send the customer their access email?')
             );
         }
@@ -112,10 +147,10 @@ final class AdminView
                 'dg_retry_' . $id,
                 $actionUrl,
                 $id,
+                $orderId,
                 'retry',
                 (string) \language::translate('digital_goods:button_retry', 'Retry Now'),
-                'btn btn-warning btn-sm',
-                $returnUrl
+                'btn btn-warning btn-sm'
             );
         }
 
@@ -124,10 +159,10 @@ final class AdminView
                 'dg_resend_' . $id,
                 $actionUrl,
                 $id,
+                $orderId,
                 'resend',
                 (string) \language::translate('digital_goods:button_resend_email', 'Resend Email'),
-                'btn btn-default btn-sm',
-                $returnUrl
+                'btn btn-default btn-sm'
             );
         }
 
@@ -150,7 +185,7 @@ final class AdminView
 
         $order = OrderSnapshot::load($orderId);
         $names = is_array($order['item_names'] ?? null) ? $order['item_names'] : [];
-        $returnUrl = \document::link(\WS_DIR_ADMIN, [
+        $actionUrl = \document::link(\WS_DIR_ADMIN, [
             'app' => 'orders',
             'doc' => 'edit_order',
             'order_id' => $orderId,
@@ -192,7 +227,7 @@ final class AdminView
                 . '<td>' . self::escape($name) . '</td>'
                 . '<td>' . self::statusBadge($status) . '</td>'
                 . '<td>' . implode('<br>', $details) . '</td>'
-                . '<td class="text-end">' . self::rowActions($row, $returnUrl) . '</td>'
+                . '<td class="text-end">' . self::rowActions($row, $actionUrl, $orderId) . '</td>'
                 . '</tr>';
         }
 
@@ -208,13 +243,6 @@ final class AdminView
             . '<th>' . self::escape((string) \language::translate('title_details', 'Details')) . '</th>'
             . '<th></th>'
             . '</tr></thead><tbody>' . $body . '</tbody></table>'
-            . '<p><a class="btn btn-default btn-sm" href="'
-            . \functions::escape_html(\document::link(\WS_DIR_ADMIN, [
-                'app' => 'digital_goods',
-                'doc' => 'orders',
-                'order_id' => $orderId,
-            ]))
-            . '">' . \functions::escape_html((string) \language::translate('digital_goods:title_open_app', 'Open Digital Goods')) . '</a></p>'
             . '</div></div>';
     }
 
@@ -222,10 +250,10 @@ final class AdminView
         string $name,
         string $actionUrl,
         int $entitlementId,
+        int $orderId,
         string $action,
         string $label,
         string $class,
-        string $returnUrl,
         string $confirm = ''
     ): string {
         $confirmAttr = '';
@@ -234,9 +262,9 @@ final class AdminView
         }
 
         return \functions::form_draw_form_begin($name, 'post', $actionUrl, false, 'style="display:inline-block; margin-inline-start: 4px;"')
-            . '<input type="hidden" name="action" value="' . self::escape($action) . '">'
-            . '<input type="hidden" name="entitlement_id" value="' . $entitlementId . '">'
-            . '<input type="hidden" name="return_url" value="' . self::escape($returnUrl) . '">'
+            . '<input type="hidden" name="dg_action" value="' . self::escape($action) . '">'
+            . '<input type="hidden" name="dg_entitlement_id" value="' . $entitlementId . '">'
+            . '<input type="hidden" name="dg_order_id" value="' . $orderId . '">'
             . '<button class="' . self::escape($class) . '" type="submit"' . $confirmAttr . '>'
             . self::escape($label) . '</button>'
             . \functions::form_draw_form_end();

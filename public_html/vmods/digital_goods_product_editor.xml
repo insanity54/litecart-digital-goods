@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>Digital Goods product editor tab</name>
+  <version>1.0.0</version>
+  <author>insanity54</author>
+  <description>Adds an opt-in Digital Goods tab to the Catalog product editor for configuring product type, archive upload, and archive integrity status.</description>
+
+  <file name="admin/catalog.app/edit_product.inc.php">
+    <operation method="after" type="inline">
+      <find><![CDATA[user::require_login();]]></find>
+      <insert><![CDATA[
+  if (is_file(FS_DIR_APP . 'includes/digital_goods/bootstrap.php')) {
+    require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+  }]]></insert>
+    </operation>
+
+    <operation method="after" type="inline">
+      <find><![CDATA[$product->save();]]></find>
+      <insert><![CDATA[
+      if (is_file(FS_DIR_APP . 'includes/digital_goods/bootstrap.php') && array_key_exists('digital_goods_type', $_POST)) {
+        $digital_goods_upload = isset($_FILES['digital_goods_archive']) && is_array($_FILES['digital_goods_archive']) ? $_FILES['digital_goods_archive'] : null;
+        \LiteCartDigitalGoods\LiteCart\ProductAdmin::save((int)($product->data['id'] ?? 0), $_POST['digital_goods_type'], $digital_goods_upload);
+      }]]></insert>
+    </operation>
+
+    <operation method="before" type="inline">
+      <find><![CDATA[$product->delete();]]></find>
+      <insert><![CDATA[
+      if (is_file(FS_DIR_APP . 'includes/digital_goods/bootstrap.php')) {
+        require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+        \LiteCartDigitalGoods\LiteCart\ProductAdmin::delete((int)($product->data['id'] ?? 0));
+      }
+]]></insert>
+    </operation>
+
+    <operation method="after" type="inline">
+      <find><![CDATA[<a class="nav-link" data-toggle="tab" href="#tab-stock"><?php echo language::translate('title_stock', 'Stock'); ?></a>]]></find>
+      <insert><![CDATA[
+    <a class="nav-link" data-toggle="tab" href="#tab-digital-goods"><?php echo language::translate('title_digital_goods', 'Digital Goods'); ?></a>]]></insert>
+    </operation>
+
+    <operation method="replace" type="multiline">
+      <find><![CDATA[
+        </div>
+      </div>
+
+      <div class="card-action">
+]]></find>
+      <insert><![CDATA[
+        </div>
+
+        <?php echo \LiteCartDigitalGoods\LiteCart\ProductAdmin::renderTab((int)($product->data['id'] ?? 0)); ?>
+      </div>
+
+      <div class="card-action">
+]]></insert>
+    </operation>
+  </file>
+</vmod>

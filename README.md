@@ -30,16 +30,16 @@ as one of three digital goods types:
 4. Open **Modules > Job Modules**, install/enable **Digital Goods**
    (`job_digital_goods`) so LiteCart's job runner also processes due webhook
    retries.
-5. Optionally clear LiteCart's admin app cache if **Digital Goods** does not
-   appear in the admin menu yet (the menu list is file-cached by LiteCart and
-   refreshes on the next cache expiry).
 
-Five vMods are included under `vmods/` and are installed automatically when
+Six vMods are included under `vmods/` and are installed automatically when
 the store's `FS_DIR_STORAGE == FS_DIR_APP` (the default for LiteCart):
 
 - `digital_goods_checkout.xml` enables the digital-only checkout: carts that
   contain only configured digital goods skip address fields, the shipping
   method selector, and LiteCart's address/shipping validation.
+- `digital_goods_product_editor.xml` adds the opt-in **Digital Goods** tab to
+  the Catalog product editor (type selector, archive upload, and integrity
+  status).
 - `digital_goods_product_personalization.xml` adds the required
   Personalization field to Type 2 product pages.
 - `digital_goods_order_history.xml` adds Download buttons and numeric codes
@@ -58,10 +58,11 @@ custom theme, port the same template changes into your theme.
 
 1. Install and enable the order module (and optionally the background job) as
    described above.
-2. Open **Admin > Digital Goods > Products** and configure the product(s)
-   that are digital goods. A product becomes a digital item only after it has
-   a row there (Type 1/2/3). Unconfigured products are treated as physical
-   products.
+2. Open **Catalog > Products**, edit the product, and open the **Digital
+   Goods** tab. Products are physical by default (type "Not a digital product
+   (physical)"); choose Type 1, 2, or 3 to opt that product into digital goods,
+   upload an archive if required, and click **Save**. Unconfigured products
+   are treated as physical products.
 3. Test a purchase from the storefront:
    - **Type 1** — add to cart and check out; the confirmation page, email,
      and order history show a Download button immediately.
@@ -69,8 +70,7 @@ custom theme, port the same template changes into your theme.
      Checkout sends the text to your webhook; the item stays Processing until
      the webhook returns HTTP 201, then the Download/code is delivered.
    - **Type 3** — checkout leaves the item Pending; an admin clicks **Redeem**
-     in the order editor's Digital Goods panel or **Admin > Digital Goods >
-     Orders** to release it to the customer.
+     in the order editor's Digital Goods panel to release it to the customer.
 
 ## Digital-only checkout (no shipping address or shipping method)
 
@@ -87,13 +87,14 @@ checkout switches to digital-only mode:
 If the cart contains any unconfigured/physical product (including a mixed
 physical + digital cart), the normal LiteCart checkout is used and the
 customer is asked for their address and shipping method. The mode is
-recalculated as the cart changes; it is driven by the catalog products
-configured under **Admin > Digital Goods > Products**.
+recalculated as the cart changes; it is driven by the product editor's
+**Digital Goods** tab (Catalog > Products > edit product).
 
 ## Configuring products
 
-Open **Admin > Digital Goods > Products**. Every LiteCart product is listed;
-pick a type and save:
+Open **Catalog > Products**, edit a product, and open the **Digital Goods**
+tab. Products are opt-in: the default is **Not a digital product (physical)**.
+Choose a type and click the normal product **Save** button:
 
 - **Type 1 - Downloadable file** and **Type 3 - Manual redemption** require an
   archive (`.zip` by default, also `.tar`, `.tar.gz`, `.tgz`, `.gz`). The
@@ -106,10 +107,12 @@ pick a type and save:
   attached; if one is present, the buyer can download it once the webhook has
   succeeded. The Personalization field is shown on the product page and
   checkout validation rejects a Type 2 item with an empty personalization.
-- The product list shows each archive's filename, size, SHA-256 checksum, and
-  an **Integrity OK / Integrity FAILED** badge. Every download re-verifies the
-  archive checksum before serving it; a failing archive returns HTTP 500 and
-  logs the reason instead of sending a corrupt file.
+- The Digital Goods tab shows the current type, archive filename, size,
+  SHA-256 checksum, and an **Integrity OK / Integrity FAILED** badge. Leave
+  the file input blank when saving to keep the existing archive. Every
+  download re-verifies the archive checksum before serving it; a failing
+  archive returns HTTP 500 and logs the reason instead of sending a corrupt
+  file.
 
 Stored archives are refused to direct HTTP access by `.htaccess` files and
 are served only through `digital_goods/download?token=...`. Download tokens
@@ -118,9 +121,10 @@ pending item returns HTTP 403; missing/invalid tokens return HTTP 404.
 
 ### Deleting product configuration
 
-**Delete** on the Products screen removes the product configuration and its
-stored archive. Existing order entitlements remain in the database so
-customer order history does not break.
+Choose **Not a digital product (physical)** and save to remove the product's
+digital goods configuration and stored archive. Deleting the product in the
+Catalog also removes its configuration and stored archive. Existing order
+entitlements remain in the database so customer order history does not break.
 
 ## Webhook contract (Type 2)
 
@@ -177,8 +181,8 @@ Failed webhook attempts are retried with incremental exponential backoff:
 minute). Retries are processed by:
 
 - the `job_digital_goods` background job when LiteCart's job runner runs, or
-- the protected cron endpoint shown under **Digital Goods > Settings**:
-  `digital_goods/cron?key=<cron_key>` (GET or POST).
+- the protected cron endpoint `digital_goods/cron?key=<cron_key>` (GET or
+  POST). Find the cron key in **Modules > Order Modules > Digital Goods**.
 
 The cron endpoint returns JSON with `processed`, `delivered`, and `failed`
 counts, and returns HTTP 403 for a missing/wrong key. Call it every minute
@@ -190,16 +194,16 @@ from system cron for the intended one-minute retry precision:
 
 On a successful retry the item is marked fulfilled, the numeric code is
 stored (if returned), and a delivery email is sent for any newly fulfilled
-items on that order. The admin order panel and **Digital Goods > Orders** also
-offer **Retry Now** for immediate attempts.
+items on that order. The admin order panel also offers **Retry Now** for
+immediate attempts.
 
 ## Manual redemption (Type 3)
 
 1. After checkout, the item is **Pending** and the buyer sees "Awaiting manual
    redemption" on the order confirmation page; the download link returns
    HTTP 403.
-2. Admin processes the item out of band, then clicks **Redeem** in either the
-   order editor's Digital Goods panel or **Admin > Digital Goods > Orders**.
+2. Admin processes the item out of band, then opens **Orders > edit order**
+   and clicks **Redeem** in the order editor's Digital Goods panel.
 3. The item becomes **Fulfilled**, the buyer's download link and access email
    become available, and the customer can use the confirmation page, email
    link, or order-history Download button.
@@ -211,23 +215,21 @@ newly fulfilled items on that order (via LiteCart's `ent_email`; LiteCart's
 `email_status` setting must be enabled). It includes download links for items
 with an archive, personalization text, and the numeric code when enabled.
 Items are marked notified once the email sends successfully; failures are
-logged and can be resent with **Resend Email** in either admin screen.
+logged and can be resent with **Resend Email** in the order editor panel.
 
-## Admin app
+## Admin screens
 
-**Admin > Digital Goods** contains:
+There is no separate Digital Goods admin app or menu section. Everything is
+integrated where the product/order lives:
 
-- **Products** — configure type and upload/replace/delete archives.
-- **Orders** — every digital goods order item with status, personalization,
-  code, webhook attempts, next retry, last error, download counts, and
-  Redeem / Retry Now / Resend Email actions. Supports filtering with
-  `&order_id=123`.
-- **Settings** — read-only status of the module settings, configured webhook
-  URL/token, code delivery toggle, cron URL, and links to the order module and
-  background job settings.
-
-Webhook URL/token/cron key are edited in **Modules > Order Modules > Digital
-Goods**.
+- **Products** — configure opt-in digital goods on the **Digital Goods** tab
+  in **Catalog > edit product**.
+- **Orders** — open an order in **Orders** to see the **Digital Goods** panel
+  with status, personalization, code, webhook attempts, next retry, last
+  error, and Redeem / Retry Now / Resend Email actions.
+- **Module settings** — webhook URL/token, code delivery toggle, and cron key
+  are in **Modules > Order Modules > Digital Goods**. The background job is
+  in **Modules > Job Modules > Digital Goods**.
 
 ## Development
 
