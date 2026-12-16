@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <vmod>
   <name>Digital Goods digital-only checkout</name>
-  <version>1.0.0</version>
+  <version>1.0.1</version>
   <author>insanity54</author>
   <description>Skips the shipping address fields, shipping method selector, and LiteCart address/shipping validation when the cart contains only configured digital goods.</description>
 
@@ -14,6 +14,16 @@
         require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
         $digital_only = \LiteCartDigitalGoods\LiteCart\DigitalCheckout::isDigitalOnlyItems($this->data['items']);
       }]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (empty($this->data['customer']['firstname'])) throw new Exception(language::translate('error_missing_firstname', 'You must enter a first name.'));]]></find>
+      <insert><![CDATA[if (!$digital_only && empty($this->data['customer']['firstname'])) throw new Exception(language::translate('error_missing_firstname', 'You must enter a first name.'));]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (empty($this->data['customer']['lastname'])) throw new Exception(language::translate('error_missing_lastname', 'You must enter a last name.'));]]></find>
+      <insert><![CDATA[if (!$digital_only && empty($this->data['customer']['lastname'])) throw new Exception(language::translate('error_missing_lastname', 'You must enter a last name.'));]]></insert>
     </operation>
 
     <operation method="replace" type="inline">
@@ -116,6 +126,16 @@
     <operation method="replace" type="inline">
       <find><![CDATA[<?php if (settings::get('customer_field_company') || settings::get('customer_field_tax_id')) { ?>]]></find>
       <insert><![CDATA[<?php if (!$digital_only_checkout && (settings::get('customer_field_company') || settings::get('customer_field_tax_id'))) { ?>]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[<?php echo functions::form_draw_text_field('firstname', true, 'required'); ?>]]></find>
+      <insert><![CDATA[<?php echo functions::form_draw_text_field('firstname', true, $digital_only_checkout ? '' : 'required'); ?>]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[<?php echo functions::form_draw_text_field('lastname', true, 'required'); ?>]]></find>
+      <insert><![CDATA[<?php echo functions::form_draw_text_field('lastname', true, $digital_only_checkout ? '' : 'required'); ?>]]></insert>
     </operation>
 
     <operation method="replace" type="multiline">

@@ -77,12 +77,14 @@ custom theme, port the same template changes into your theme.
 When every item in the cart is a configured digital goods product, the
 checkout switches to digital-only mode:
 
-- The customer form asks only for first name, last name, and email; address,
-  country, phone, and the "Different Shipping Address" section are hidden.
+- Only the email address is required. First name and last name are optional
+  (and their fields are still shown if the customer wants to enter them);
+  address, country, phone, and the "Different Shipping Address" section are
+  hidden.
 - The shipping method selector is hidden and no shipping fee is charged.
-- LiteCart's order validation skips the address and shipping-method checks
-  for that order, while still validating name, email, payment, and
-  personalization.
+- LiteCart's order validation skips the first-name, last-name, address, and
+  shipping-method checks for that order, while still validating email,
+  payment, and personalization.
 
 If the cart contains any unconfigured/physical product (including a mixed
 physical + digital cart), the normal LiteCart checkout is used and the

@@ -23,7 +23,7 @@ class om_digital_goods
     public $name = 'Digital Goods';
     public $description = 'Delivers downloadable files, webhook-personalized items, and manually redeemed digital goods.';
     public $author = 'insanity54';
-    public $version = '1.0.3';
+    public $version = '1.0.4';
     public $website = 'https://github.com/insanity54/litecart-digital-goods';
     public $priority = 0;
     public $settings = [];
