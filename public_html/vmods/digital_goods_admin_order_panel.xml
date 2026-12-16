@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>Digital Goods admin order panel</name>
+  <version>1.0.0</version>
+  <author>insanity54</author>
+  <description>Shows a Digital Goods panel with Redeem, Retry Now, and Resend Email actions in the LiteCart order editor.</description>
+
+  <file name="admin/orders.app/edit_order.inc.php">
+    <operation method="after" type="inline">
+      <find><![CDATA[<?php echo functions::form_draw_form_end(); ?>]]></find>
+      <insert><![CDATA[
+<?php
+  require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+  echo \LiteCartDigitalGoods\LiteCart\AdminView::renderOrderPanel((int)($order->data['id'] ?? 0));
+?>
+]]></insert>
+    </operation>
+  </file>
+</vmod>

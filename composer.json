@@ -1,0 +1,38 @@
+{
+    "name": "insanity54/litecart-digital-goods",
+    "description": "LiteCart add-on for downloadable files, webhook-personalized payloads, and manually redeemed digital goods.",
+    "type": "library",
+    "require": {
+        "php": "^8.1",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-zip": "*"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^10.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "LiteCartDigitalGoods\\": "public_html/includes/digital_goods/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "LiteCartDigitalGoods\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "lint": "php tools/lint.php",
+        "analyse": "phpstan analyse --no-progress",
+        "test": "phpunit",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

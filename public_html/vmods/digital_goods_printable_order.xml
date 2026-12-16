@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>Digital Goods printable order links</name>
+  <version>1.0.0</version>
+  <author>insanity54</author>
+  <description>Prints download links and numeric codes for fulfilled digital goods on the customer printable order copy.</description>
+
+  <file name="includes/templates/default.catalog/pages/printable_order_copy.inc.php">
+    <operation method="before" type="inline">
+      <find><![CDATA[<table class="order-total table data-table">]]></find>
+      <insert><![CDATA[
+    <?php
+      require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+      echo \LiteCartDigitalGoods\LiteCart\CustomerLinks::renderPrintable((int)$order['id']);
+    ?>
+
+    ]]></insert>
+    </operation>
+  </file>
+</vmod>

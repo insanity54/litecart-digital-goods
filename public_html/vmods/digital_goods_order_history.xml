@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>Digital Goods order history buttons</name>
+  <version>1.0.0</version>
+  <author>insanity54</author>
+  <description>Adds Download buttons and numeric codes for fulfilled digital goods to the customer order history.</description>
+
+  <file name="includes/templates/default.catalog/pages/order_history.inc.php">
+    <operation method="before" type="inline">
+      <find><![CDATA[<a class="btn btn-default btn-sm" href="<?php echo functions::escape_html($order['printable_link']); ?>" target="_blank" title="<?php echo functions::escape_html(language::translate('title_print', 'Print')); ?>">]]></find>
+      <insert><![CDATA[
+                <?php
+                  require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+                  echo \LiteCartDigitalGoods\LiteCart\CustomerLinks::renderOrderHistory((int)$order['id']);
+                ?>
+                ]]></insert>
+    </operation>
+  </file>
+</vmod>

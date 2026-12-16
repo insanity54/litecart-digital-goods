@@ -1,0 +1,9 @@
+parameters:
+    level: 6
+    paths:
+        - public_html/includes/digital_goods/src
+    excludePaths:
+        # These adapters call LiteCart's runtime globals (database, settings,
+        # ent_email, document), which are not available to PHPStan outside a store.
+        - public_html/includes/digital_goods/src/LiteCart
+    tmpDir: .phpstan

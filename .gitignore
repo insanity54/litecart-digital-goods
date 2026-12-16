@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+vendor/
+node_modules/
+.phpunit.cache/
+.phpunit.result.cache
+.phpstan/
+build/
+*.zip
+*~
+.DS_Store
