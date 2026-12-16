@@ -9,7 +9,7 @@ as one of three digital goods types:
 | --- | --- | --- |
 | 1 | Downloadable file | The buyer immediately gets a Download link to the uploaded archive on the order confirmation page, in the delivery email, and in order history. |
 | 2 | Webhook personalization | The buyer enters required personalization text on the product page. The add-on POSTs it to your webhook URL and marks the item ready when the webhook answers **HTTP 201**. An optional numeric code returned by the webhook can be delivered to the buyer. |
-| 3 | Manual redemption | The item waits as **Pending** until an admin clicks **Redeem**. After redemption the buyer gets the same Download link / numeric-code delivery as the other types. |
+| 3 | Manual redemption | The item waits as **Pending** until an admin clicks **Redeem**. No archive is required; redemption marks the item fulfilled and sends the customer the delivery email. |
 
 ## Requirements
 
@@ -96,17 +96,19 @@ Open **Catalog > Products**, edit a product, and open the **Digital Goods**
 tab. Products are opt-in: the default is **Not a digital product (physical)**.
 Choose a type and click the normal product **Save** button:
 
-- **Type 1 - Downloadable file** and **Type 3 - Manual redemption** require an
-  archive (`.zip` by default, also `.tar`, `.tar.gz`, `.tgz`, `.gz`). The
-  uploaded archive is checked for integrity before publishing (ZIP CRC /
-  central-directory check, TAR header checksum, GZIP decompression), hashed
-  with SHA-256, and verified again after it is moved into protected storage
-  at `data/digital_goods/`. Uploads with an unsupported extension, an empty
-  file, or a corrupt archive are rejected with an error notice.
-- **Type 2 - Webhook personalization** may also have an optional archive
-  attached; if one is present, the buyer can download it once the webhook has
-  succeeded. The Personalization field is shown on the product page and
-  checkout validation rejects a Type 2 item with an empty personalization.
+- **Type 1 - Downloadable file** requires an archive (`.zip` by default, also
+  `.tar`, `.tar.gz`, `.tgz`, `.gz`). The uploaded archive is checked for
+  integrity before publishing (ZIP CRC / central-directory check, TAR header
+  checksum, GZIP decompression), hashed with SHA-256, and verified again
+  after it is moved into protected storage at `data/digital_goods/`. Uploads
+  with an unsupported extension, an empty file, or a corrupt archive are
+  rejected with an error notice. **Archives are only used for Type 1.**
+- **Type 2 - Webhook personalization** requires no archive. The Personalization
+  field is shown on the product page and checkout validation rejects a Type 2
+  item with an empty personalization.
+- **Type 3 - Manual redemption** requires no archive. The customer sees the
+  item as Pending until an admin clicks **Redeem**; the download input is
+  hidden for Type 2 and Type 3.
 - The Digital Goods tab shows the current type, archive filename, size,
   SHA-256 checksum, and an **Integrity OK / Integrity FAILED** badge. Leave
   the file input blank when saving to keep the existing archive. Every

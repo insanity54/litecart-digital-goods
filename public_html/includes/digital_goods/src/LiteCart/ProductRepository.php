@@ -87,22 +87,25 @@ final class ProductRepository
         Schema::ensure();
 
         $existing = self::find($productId);
-        $hasUpload = $upload !== null && isset($upload['error']) && (int) $upload['error'] !== UPLOAD_ERR_NO_FILE;
+        $archiveAllowed = $type === self::TYPE_DOWNLOADABLE;
+        $hasUpload = $archiveAllowed
+            && $upload !== null
+            && isset($upload['error'])
+            && (int) $upload['error'] !== UPLOAD_ERR_NO_FILE;
         $hasExistingArchive = $existing !== null && (string) ($existing['archive_path'] ?? '') !== '';
 
-        if (in_array($type, [self::TYPE_DOWNLOADABLE, self::TYPE_MANUAL], true) && !$hasUpload && !$hasExistingArchive) {
-            throw new \RuntimeException('Type 1 (downloadable) and Type 3 (manual redemption) products require a downloadable archive.');
+        if ($archiveAllowed && !$hasUpload && !$hasExistingArchive) {
+            throw new \RuntimeException('Type 1 (downloadable) products require a downloadable archive.');
         }
 
-        if (!$hasUpload && $hasExistingArchive && $existing !== null && !self::archiveIsIntact($existing)) {
+        if ($archiveAllowed && !$hasUpload && $hasExistingArchive && $existing !== null && !self::archiveIsIntact($existing)) {
             throw new \RuntimeException('The existing archive failed its integrity check. Upload a fresh archive before saving.');
         }
 
         $now = date('Y-m-d H:i:s');
         $archiveData = null;
 
-        if ($hasUpload) {
-            /** @var array<string, mixed> $upload */
+        if ($hasUpload && $upload !== null) {
             $archiveData = self::storeArchive($productId, $upload);
         }
 
@@ -127,16 +130,27 @@ final class ProductRepository
                 );"
             );
         } else {
-            $archivePath = (string) ($existing['archive_path'] ?? '');
-            $archiveFilename = (string) ($existing['archive_filename'] ?? '');
-            $archiveSha256 = (string) ($existing['archive_sha256'] ?? '');
-            $archiveSize = (int) ($existing['archive_size'] ?? 0);
+            $previousArchivePath = (string) ($existing['archive_path'] ?? '');
 
-            if ($archiveData !== null) {
-                $archivePath = (string) $archiveData['path'];
-                $archiveFilename = (string) $archiveData['filename'];
-                $archiveSha256 = (string) $archiveData['sha256'];
-                $archiveSize = (int) $archiveData['size'];
+            if ($archiveAllowed) {
+                $archivePath = $previousArchivePath;
+                $archiveFilename = (string) ($existing['archive_filename'] ?? '');
+                $archiveSha256 = (string) ($existing['archive_sha256'] ?? '');
+                $archiveSize = (int) ($existing['archive_size'] ?? 0);
+
+                if ($archiveData !== null) {
+                    $archivePath = (string) $archiveData['path'];
+                    $archiveFilename = (string) $archiveData['filename'];
+                    $archiveSha256 = (string) $archiveData['sha256'];
+                    $archiveSize = (int) $archiveData['size'];
+                }
+            } else {
+                // Archives belong only to Type 1 products. Clear any archive
+                // when a product is switched to Type 2 or Type 3.
+                $archivePath = '';
+                $archiveFilename = '';
+                $archiveSha256 = '';
+                $archiveSize = 0;
             }
 
             \database::query(
@@ -151,8 +165,8 @@ final class ProductRepository
                 LIMIT 1;"
             );
 
-            if ($archiveData !== null && (string) ($existing['archive_path'] ?? '') !== '' && (string) $existing['archive_path'] !== $archivePath) {
-                self::deleteStoredFile((string) $existing['archive_path']);
+            if ($previousArchivePath !== '' && $previousArchivePath !== $archivePath) {
+                self::deleteStoredFile($previousArchivePath);
             }
         }
 

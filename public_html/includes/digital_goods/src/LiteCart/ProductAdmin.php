@@ -89,21 +89,21 @@ final class ProductAdmin
             . '<p class="text-muted">'
             . self::escape((string) \language::translate(
                 'digital_goods:text_product_editor_intro',
-                'Digital goods are opt-in per product. Physical products stay on "Not a digital product (physical)". Type 1 and Type 3 require an archive; Type 2 sends the buyer personalization text to the configured webhook.'
+                'Digital goods are opt-in per product. Physical products stay on "Not a digital product (physical)". Type 1 downloads an uploaded archive; Type 2 sends the buyer personalization text to the configured webhook; Type 3 is manually redeemed by an admin. Only Type 1 uses an archive.'
             ))
             . '</p>'
             . '<div class="row" style="max-width: 960px;">'
             . '<div class="form-group col-md-6">'
             . '<label>' . self::escape((string) \language::translate('title_type', 'Type')) . '</label>'
-            . '<select class="form-control" name="digital_goods_type">' . $options . '</select>'
+            . '<select class="form-control" id="digital-goods-type" name="digital_goods_type">' . $options . '</select>'
             . '</div>'
-            . '<div class="form-group col-md-6">'
-            . '<label>' . self::escape((string) \language::translate('digital_goods:title_archive', 'Archive')) . '</label>'
+            . '<div class="form-group col-md-6" id="digital-goods-archive-group">'
+            . '<label>' . self::escape((string) \language::translate('digital_goods:title_archive', 'Archive (Type 1 only)')) . '</label>'
             . '<input class="form-control" type="file" name="digital_goods_archive" accept=".zip,.tar,.gz,.tgz,application/zip">'
             . '<div class="small text-muted">'
             . self::escape((string) \language::translate(
                 'digital_goods:text_archive_help',
-                'Allowed: .zip, .tar, .tar.gz, .tgz, .gz. Required for Type 1 and Type 3; optional for Type 2. Leave blank to keep the current archive when saving.'
+                'Allowed: .zip, .tar, .tar.gz, .tgz, .gz. Required for Type 1 downloadables. Leave blank to keep the current archive when saving.'
             ))
             . '</div>'
             . '</div>'
@@ -126,8 +126,11 @@ final class ProductAdmin
                     . '<div class="small text-muted"><code>' . self::escape((string) ($config['archive_sha256'] ?? '')) . '</code></div>'
                     . '</td></tr>';
             } else {
+                $archiveMessage = $selectedType === ProductRepository::TYPE_DOWNLOADABLE
+                    ? (string) \language::translate('digital_goods:text_no_archive', 'No archive uploaded')
+                    : (string) \language::translate('digital_goods:text_archive_not_used', 'Archive is only used for Type 1 products.');
                 $html .= '<tr><th>' . self::escape((string) \language::translate('digital_goods:title_archive_file', 'Archive File')) . '</th><td>'
-                    . self::escape((string) \language::translate('digital_goods:text_no_archive', 'No archive uploaded'))
+                    . self::escape($archiveMessage)
                     . '</td></tr>';
             }
 
@@ -144,6 +147,21 @@ final class ProductAdmin
         $html .= '<p class="small"><a href="' . self::escape($moduleUrl) . '">'
             . self::escape((string) \language::translate('digital_goods:text_webhook_settings_link', 'Webhook URL, auth token, code delivery, and cron key are configured in Modules > Order Modules > Digital Goods.'))
             . '</a></p>'
+            . '<script>'
+            . '(function(){'
+            . 'var typeSelect=document.querySelector(\'select[name="digital_goods_type"]\');'
+            . 'var archiveGroup=document.getElementById(\'digital-goods-archive-group\');'
+            . 'if(!typeSelect||!archiveGroup)return;'
+            . 'var archiveInput=archiveGroup.querySelector(\'input[type="file"]\');'
+            . 'function toggleArchive(){'
+            . 'var show=typeSelect.value==="1";'
+            . 'archiveGroup.style.display=show?"":"none";'
+            . 'if(archiveInput)archiveInput.disabled=!show;'
+            . '}'
+            . 'typeSelect.addEventListener("change",toggleArchive);'
+            . 'toggleArchive();'
+            . '})();'
+            . '</script>'
             . '</div>';
 
         return $html;
