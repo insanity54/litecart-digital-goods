@@ -34,9 +34,12 @@ as one of three digital goods types:
    appear in the admin menu yet (the menu list is file-cached by LiteCart and
    refreshes on the next cache expiry).
 
-Four vMods are included under `vmods/` and are installed automatically when
+Five vMods are included under `vmods/` and are installed automatically when
 the store's `FS_DIR_STORAGE == FS_DIR_APP` (the default for LiteCart):
 
+- `digital_goods_checkout.xml` enables the digital-only checkout: carts that
+  contain only configured digital goods skip address fields, the shipping
+  method selector, and LiteCart's address/shipping validation.
 - `digital_goods_product_personalization.xml` adds the required
   Personalization field to Type 2 product pages.
 - `digital_goods_order_history.xml` adds Download buttons and numeric codes
@@ -50,6 +53,42 @@ If pending vMod changes are not visible on the first page load after copying
 the files, reload once: LiteCart installs new vMods on the first request and
 applies their generated templates on the following request. If you use a
 custom theme, port the same template changes into your theme.
+
+## Using the module
+
+1. Install and enable the order module (and optionally the background job) as
+   described above.
+2. Open **Admin > Digital Goods > Products** and configure the product(s)
+   that are digital goods. A product becomes a digital item only after it has
+   a row there (Type 1/2/3). Unconfigured products are treated as physical
+   products.
+3. Test a purchase from the storefront:
+   - **Type 1** — add to cart and check out; the confirmation page, email,
+     and order history show a Download button immediately.
+   - **Type 2** — the product page shows the required Personalization field.
+     Checkout sends the text to your webhook; the item stays Processing until
+     the webhook returns HTTP 201, then the Download/code is delivered.
+   - **Type 3** — checkout leaves the item Pending; an admin clicks **Redeem**
+     in the order editor's Digital Goods panel or **Admin > Digital Goods >
+     Orders** to release it to the customer.
+
+## Digital-only checkout (no shipping address or shipping method)
+
+When every item in the cart is a configured digital goods product, the
+checkout switches to digital-only mode:
+
+- The customer form asks only for first name, last name, and email; address,
+  country, phone, and the "Different Shipping Address" section are hidden.
+- The shipping method selector is hidden and no shipping fee is charged.
+- LiteCart's order validation skips the address and shipping-method checks
+  for that order, while still validating name, email, payment, and
+  personalization.
+
+If the cart contains any unconfigured/physical product (including a mixed
+physical + digital cart), the normal LiteCart checkout is used and the
+customer is asked for their address and shipping method. The mode is
+recalculated as the cart changes; it is driven by the catalog products
+configured under **Admin > Digital Goods > Products**.
 
 ## Configuring products
 

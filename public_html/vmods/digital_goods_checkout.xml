@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>Digital Goods digital-only checkout</name>
+  <version>1.0.0</version>
+  <author>insanity54</author>
+  <description>Skips the shipping address fields, shipping method selector, and LiteCart address/shipping validation when the cart contains only configured digital goods.</description>
+
+  <file name="includes/entities/ent_order.inc.php">
+    <operation method="after" type="inline">
+      <find><![CDATA[if (empty($this->data['items'])) return language::translate('error_order_missing_items', 'The order does not contain any items');]]></find>
+      <insert><![CDATA[
+      $digital_only = false;
+      if (is_file(FS_DIR_APP . 'includes/digital_goods/bootstrap.php')) {
+        require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+        $digital_only = \LiteCartDigitalGoods\LiteCart\DigitalCheckout::isDigitalOnlyItems($this->data['items']);
+      }]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (empty($this->data['customer']['address1'])) throw new Exception(language::translate('error_missing_address1', 'You must enter an address.'));]]></find>
+      <insert><![CDATA[if (!$digital_only && empty($this->data['customer']['address1'])) throw new Exception(language::translate('error_missing_address1', 'You must enter an address.'));]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (empty($this->data['customer']['city'])) throw new Exception(language::translate('error_missing_city', 'You must enter a city.'));]]></find>
+      <insert><![CDATA[if (!$digital_only && empty($this->data['customer']['city'])) throw new Exception(language::translate('error_missing_city', 'You must enter a city.'));]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (empty($this->data['customer']['country_code'])) throw new Exception(language::translate('error_missing_country', 'You must select a country.'));]]></find>
+      <insert><![CDATA[if (!$digital_only && empty($this->data['customer']['country_code'])) throw new Exception(language::translate('error_missing_country', 'You must select a country.'));]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (empty($this->data['customer']['phone'])) throw new Exception(language::translate('error_missing_phone', 'You must enter a phone number.'));]]></find>
+      <insert><![CDATA[if (!$digital_only && empty($this->data['customer']['phone'])) throw new Exception(language::translate('error_missing_phone', 'You must enter a phone number.'));]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (reference::country($this->data['customer']['country_code'])->tax_id_format) {]]></find>
+      <insert><![CDATA[if (!$digital_only && reference::country($this->data['customer']['country_code'])->tax_id_format) {]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (reference::country($this->data['customer']['country_code'])->postcode_format) {]]></find>
+      <insert><![CDATA[if (!$digital_only && reference::country($this->data['customer']['country_code'])->postcode_format) {]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (settings::get('customer_field_zone') && reference::country($this->data['customer']['country_code'])->zones) {]]></find>
+      <insert><![CDATA[if (!$digital_only && settings::get('customer_field_zone') && reference::country($this->data['customer']['country_code'])->zones) {]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (!empty($this->data['customer']['different_shipping_address'])) {]]></find>
+      <insert><![CDATA[if (!$digital_only && !empty($this->data['customer']['different_shipping_address'])) {]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[if (!empty($shipping->modules) && count($shipping->options($this->data['items'], $this->data['currency_code'], $this->data['customer']))) {]]></find>
+      <insert><![CDATA[if (!$digital_only && !empty($shipping->modules) && count($shipping->options($this->data['items'], $this->data['currency_code'], $this->data['customer']))) {]]></insert>
+    </operation>
+  </file>
+
+  <file name="pages/ajax/checkout_shipping.inc.php">
+    <operation method="after" type="inline">
+      <find><![CDATA[if (empty(cart::$items)) return;]]></find>
+      <insert><![CDATA[
+  if (is_file(FS_DIR_APP . 'includes/digital_goods/bootstrap.php')) {
+    require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+    if (\LiteCartDigitalGoods\LiteCart\DigitalCheckout::cartIsDigitalOnly()) {
+      \LiteCartDigitalGoods\LiteCart\DigitalCheckout::clearShippingSelection();
+      return;
+    }
+  }]]></insert>
+    </operation>
+  </file>
+
+  <file name="pages/ajax/checkout_summary.inc.php">
+    <operation method="after" type="inline">
+      <find><![CDATA[if (empty($payment)) $payment = new mod_payment();]]></find>
+      <insert><![CDATA[
+  if (is_file(FS_DIR_APP . 'includes/digital_goods/bootstrap.php')) {
+    require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+    if (\LiteCartDigitalGoods\LiteCart\DigitalCheckout::cartIsDigitalOnly()) {
+      \LiteCartDigitalGoods\LiteCart\DigitalCheckout::clearShippingSelection();
+      $shipping->data['selected'] = [];
+    }
+  }]]></insert>
+    </operation>
+  </file>
+
+  <file name="includes/templates/default.catalog/pages/checkout.inc.php">
+    <operation method="after" type="inline">
+      <find><![CDATA[{snippet:notices}]]></find>
+      <insert><![CDATA[
+  <style>
+    #box-checkout .shipping.wrapper:empty { display: none; }
+  </style>]]></insert>
+    </operation>
+  </file>
+
+  <file name="includes/templates/default.catalog/views/box_checkout_customer.inc.php">
+    <operation method="after" type="inline">
+      <find><![CDATA[<section id="box-checkout-customer" class="card">]]></find>
+      <insert><![CDATA[
+  <?php
+    $digital_only_checkout = false;
+    if (is_file(FS_DIR_APP . 'includes/digital_goods/bootstrap.php')) {
+      require_once FS_DIR_APP . 'includes/digital_goods/bootstrap.php';
+      $digital_only_checkout = \LiteCartDigitalGoods\LiteCart\DigitalCheckout::cartIsDigitalOnly();
+    }
+  ?>]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[<?php if (settings::get('customer_field_company') || settings::get('customer_field_tax_id')) { ?>]]></find>
+      <insert><![CDATA[<?php if (!$digital_only_checkout && (settings::get('customer_field_company') || settings::get('customer_field_tax_id'))) { ?>]]></insert>
+    </operation>
+
+    <operation method="replace" type="multiline">
+      <find><![CDATA[
+      <div class="row">
+        <div class="form-group col-sm-6">
+          <label><?php echo language::translate('title_address1', 'Address 1'); ?></label>
+          <?php echo functions::form_draw_text_field('address1', true, 'required'); ?>
+        </div>
+
+        <div class="form-group col-sm-6">
+          <label><?php echo language::translate('title_address2', 'Address 2'); ?></label>
+          <?php echo functions::form_draw_text_field('address2', true); ?>
+        </div>
+      </div>
+]]></find>
+      <insert><![CDATA[
+      <?php if (!$digital_only_checkout) { ?>
+      <div class="row">
+        <div class="form-group col-sm-6">
+          <label><?php echo language::translate('title_address1', 'Address 1'); ?></label>
+          <?php echo functions::form_draw_text_field('address1', true, 'required'); ?>
+        </div>
+
+        <div class="form-group col-sm-6">
+          <label><?php echo language::translate('title_address2', 'Address 2'); ?></label>
+          <?php echo functions::form_draw_text_field('address2', true); ?>
+        </div>
+      </div>
+      <?php } ?>
+]]></insert>
+    </operation>
+
+    <operation method="replace" type="multiline">
+      <find><![CDATA[
+      <div class="row">
+        <div class="form-group col-xs-4 col-sm-6">
+          <label><?php echo language::translate('title_postcode', 'Postal Code'); ?></label>
+          <?php echo functions::form_draw_text_field('postcode', true); ?>
+        </div>
+
+        <div class="form-group col-xs-8 col-sm-6">
+          <label><?php echo language::translate('title_city', 'City'); ?></label>
+          <?php echo functions::form_draw_text_field('city', true); ?>
+        </div>
+      </div>
+]]></find>
+      <insert><![CDATA[
+      <?php if (!$digital_only_checkout) { ?>
+      <div class="row">
+        <div class="form-group col-xs-4 col-sm-6">
+          <label><?php echo language::translate('title_postcode', 'Postal Code'); ?></label>
+          <?php echo functions::form_draw_text_field('postcode', true); ?>
+        </div>
+
+        <div class="form-group col-xs-8 col-sm-6">
+          <label><?php echo language::translate('title_city', 'City'); ?></label>
+          <?php echo functions::form_draw_text_field('city', true); ?>
+        </div>
+      </div>
+      <?php } ?>
+]]></insert>
+    </operation>
+
+    <operation method="replace" type="multiline">
+      <find><![CDATA[
+      <div class="row">
+        <div class="form-group col-xs-<?php echo settings::get('customer_field_zone') ? 6 : 12; ?>">
+          <label><?php echo language::translate('title_country', 'Country'); ?></label>
+          <?php echo functions::form_draw_countries_list('country_code', true); ?>
+        </div>
+
+        <?php if (settings::get('customer_field_zone')) { ?>
+        <div class="form-group col-xs-6">
+          <label><?php echo language::translate('title_zone_state_province', 'Zone/State/Province'); ?></label>
+          <?php echo functions::form_draw_zones_list(isset($_POST['country_code']) ? $_POST['country_code'] : '', 'zone_code', true); ?>
+        </div>
+        <?php } ?>
+      </div>
+]]></find>
+      <insert><![CDATA[
+      <?php if (!$digital_only_checkout) { ?>
+      <div class="row">
+        <div class="form-group col-xs-<?php echo settings::get('customer_field_zone') ? 6 : 12; ?>">
+          <label><?php echo language::translate('title_country', 'Country'); ?></label>
+          <?php echo functions::form_draw_countries_list('country_code', true); ?>
+        </div>
+
+        <?php if (settings::get('customer_field_zone')) { ?>
+        <div class="form-group col-xs-6">
+          <label><?php echo language::translate('title_zone_state_province', 'Zone/State/Province'); ?></label>
+          <?php echo functions::form_draw_zones_list(isset($_POST['country_code']) ? $_POST['country_code'] : '', 'zone_code', true); ?>
+        </div>
+        <?php } ?>
+      </div>
+      <?php } ?>
+]]></insert>
+    </operation>
+
+    <operation method="replace" type="multiline">
+      <find><![CDATA[
+        <div class="form-group col-sm-6">
+          <label><?php echo language::translate('title_phone', 'Phone'); ?></label>
+          <?php echo functions::form_draw_phone_field('phone', true, 'required'); ?>
+        </div>
+]]></find>
+      <insert><![CDATA[
+        <?php if (!$digital_only_checkout) { ?>
+        <div class="form-group col-sm-6">
+          <label><?php echo language::translate('title_phone', 'Phone'); ?></label>
+          <?php echo functions::form_draw_phone_field('phone', true, 'required'); ?>
+        </div>
+        <?php } ?>
+]]></insert>
+    </operation>
+
+    <operation method="replace" type="inline">
+      <find><![CDATA[<div class="address shipping-address">]]></find>
+      <insert><![CDATA[<?php if (!$digital_only_checkout) { ?>
+    <div class="address shipping-address">]]></insert>
+    </operation>
+
+    <operation method="replace" type="multiline">
+      <find><![CDATA[
+      </fieldset>
+    </div>
+]]></find>
+      <insert><![CDATA[
+      </fieldset>
+    </div>
+    <?php } ?>
+]]></insert>
+    </operation>
+  </file>
+</vmod>
